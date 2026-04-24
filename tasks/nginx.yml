@@ -1,0 +1,31 @@
+---
+- name: Creating options-ssl-nginx conf file
+  ansible.builtin.copy:
+    src: options-ssl-nginx.conf
+    dest: /etc/letsencrypt/options-ssl-nginx.conf
+
+- name: Generate DH Parameters with a different size (2048 bits)
+  community.crypto.openssl_dhparam:
+    path: /etc/letsencrypt/ssl-dhparams.pem
+    size: 2048
+
+- name: check if letsencrypt dir exists
+  ansible.builtin.stat:
+    path: /etc/letsencrypt/live/{{ hostname }}/
+  register: letsencrypt_dir
+
+- name: Create letsencrypt certificate
+  when: not letsencrypt_dir.stat.exists
+  block:
+    - name: Stop Nginx
+      ansible.builtin.systemd:
+        name: nginx.service
+        state: stopped
+
+    - name: Create letsencrypt certificate
+      ansible.builtin.command: certbot certonly --standalone --non-interactive --key-type rsa --rsa-key-size 4096 --preferred-challenges http --agree-tos --no-eff-email --email {{ acme_email }} -d {{ hostname }}
+
+    - name: Start Nginx
+      ansible.builtin.systemd:
+        name: nginx.service
+        state: started
